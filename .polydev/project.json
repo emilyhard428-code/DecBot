@@ -1,0 +1,13 @@
+{
+  "name": "FOMO BOT",
+  "templateId": "bot_aiogram",
+  "agent": {
+    "profile": "light",
+    "planApproval": true,
+    "askUser": true
+  },
+  "ai": {
+    "provider": "free_ai_default",
+    "model": ""
+  }
+}
