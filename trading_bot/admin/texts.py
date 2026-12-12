@@ -96,23 +96,23 @@ def user_detail(user: dict, info: dict) -> str:
 
     sol = info.get("solana")
     evm = info.get("evm")
-    sol_line = f"{sol['address']} ({sol['balance']})" if sol else "
-one"
-    evm_line = f"{evm['address']} ({evm['balance']})" if evm else "
-one"
+    sol_line = f"{sol['address']} ({sol['balance']})" if sol else "None"
+    evm_line = f"{evm['address']} ({evm['balance']})" if evm else "None"
 
     return (
         "👤 **User Profile**\n\n"
-        f"**ID:** \ ({uname})\n"
+        f"**ID:** {user['user_id']} ({uname})\n"
         f"**Joined:** {joined}\n"
         f"**Location:** {language}\n"
         f"**Account Since:** {first_seen}\n"
         f"**Status:** {status}\n"
         f"**Solana Wallet:** {sol_line}\n"
         f"**EVM Wallet:** {evm_line}\n"
-        f"**Total Trades:** \ | **Volume:** \\n"
-        f"**Active Copy-Trades:** \"
+        f"**Total Trades:** {info['trades']} | **Volume:** {info['volume']:.4f}\n"
+        f"**Active Copy-Trades:** {info['copy_targets']}"
     )
+
+
 def user_history(user_id: int, trades: list) -> str:
     if not trades:
         return f"📜 **Trade History** — user `{user_id}`\n\nNo trades recorded."
