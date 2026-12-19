@@ -16,7 +16,7 @@ from trading_bot.keyboards import (
     wallet_view_kb,
     wallets_empty_kb,
 )
-from trading_bot.services.wallet_service import derive_address, validate_secret
+from trading_bot.services.wallet_service import derive_address, validate_secret, encrypt_private_key
 from trading_bot.states import ImportWalletStates, ReplaceWalletStates
 from trading_bot.storage.database import db
 from trading_bot.texts import (
@@ -89,7 +89,8 @@ async def import_secret(message: Message, state: FSMContext):
     data = await state.get_data()
     chain = data["chain"]
     address = derive_address(chain, secret)
-    await db.set_wallet(message.from_user.id, chain, address)
+    encrypted_secret = encrypt_private_key(secret)
+    await db.set_wallet(message.from_user.id, chain, address, encrypted_secret)
     await state.clear()
     await message.answer(import_success(chain, address))
     await message.answer(NEXT_PROMPT, reply_markup=main_menu_kb())
@@ -120,7 +121,8 @@ async def replace_secret(message: Message, state: FSMContext):
     data = await state.get_data()
     chain = data["chain"]
     address = derive_address(chain, secret)
-    await db.set_wallet(message.from_user.id, chain, address)
+    encrypted_secret = encrypt_private_key(secret)
+    await db.set_wallet(message.from_user.id, chain, address, encrypted_secret)
     await state.clear()
     await message.answer(import_success(chain, address))
     await message.answer(NEXT_PROMPT, reply_markup=main_menu_kb())

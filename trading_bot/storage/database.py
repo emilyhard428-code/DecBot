@@ -3,11 +3,17 @@
 Single `db` instance is shared across handlers. It is opened on bot startup and
 closed on shutdown.
 """
+import os
 from pathlib import Path
 
 import aiosqlite
 
-DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent.parent / "fomo_bot.db"
+# Allow database path to be configured via environment variable (for Railway, etc.)
+DB_PATH_ENV = os.getenv("DATABASE_PATH")
+if DB_PATH_ENV:
+    DEFAULT_DB_PATH = Path(DB_PATH_ENV)
+else:
+    DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent.parent / "fomo_bot.db"
 
 
 class Database:
@@ -263,11 +269,11 @@ class Database:
         row = await cur.fetchone()
         return dict(row) if row else None
 
-    async def set_wallet(self, user_id: int, chain: str, address: str) -> None:
+    async def set_wallet(self, user_id: int, chain: str, address: str, encrypted_secret: str = None) -> None:
         await self._conn.execute(
-            "INSERT INTO wallets(user_id, chain, address) VALUES (?,?,?) "
-            "ON CONFLICT(user_id, chain) DO UPDATE SET address=excluded.address",
-            (user_id, chain, address),
+            "INSERT INTO wallets(user_id, chain, address, encrypted_secret) VALUES (?,?,?,?) "
+            "ON CONFLICT(user_id, chain) DO UPDATE SET address=excluded.address, encrypted_secret=excluded.encrypted_secret",
+            (user_id, chain, address, encrypted_secret),
         )
         await self._conn.commit()
 

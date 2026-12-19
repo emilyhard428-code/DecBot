@@ -57,10 +57,35 @@ async def sell_token(message: Message, state: FSMContext):
     if len(token) < 8:
         await message.answer(INVALID_MINT)
         return
+    
+    # Fetch user's buy trades for this token on this chain
+    data = await state.get_data()
+    chain = data["chain"]
+    user_id = message.from_user.id
+    
+    trades = await db.user_trade_history(user_id)
+    # Filter for buy trades of this token on this chain
+    relevant_trades = [
+        t for t in trades 
+        if t["chain"] == chain and t["token"] == token and t["side"] == "buy"
+    ]
+    
+    if relevant_trades:
+        trade_text = f"📋 <b>Your trades for {token} on {chain.capitalize()}:</b>\n\n"
+        for t in relevant_trades:
+            trade_text += f"• Bought {t['amount']} | {t['created_at']} | Status: {t['status']}\n"
+        trade_text += f"\nEnter the % you want to sell (1-100):"
+        await message.answer(trade_text)
+    else:
+        await message.answer(
+            f"ℹ️ No buy trades found for <code>{token}</code> on {chain.capitalize()}.\n"
+            f"You cannot sell a position you don't have.\n\n"
+            f"Send a different token address or /cancel."
+        )
+        return
+    
     await state.update_data(token=token)
     await state.set_state(SellStates.amount)
-    data = await state.get_data()
-    await message.answer(sell_amount_prompt(data["chain"]))
 
 
 @router.message(SellStates.amount)

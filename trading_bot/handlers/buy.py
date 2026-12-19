@@ -19,6 +19,7 @@ from trading_bot.states import BuyStates
 from trading_bot.storage.database import db
 from trading_bot.texts import (
     BUY_CHAIN_PROMPT,
+    CHAIN_CURRENCY,
     EXECUTING_BUY,
     INVALID_AMOUNT,
     INVALID_MINT,
@@ -58,10 +59,30 @@ async def buy_mint(message: Message, state: FSMContext):
     if len(mint) < 8:
         await message.answer(INVALID_MINT)
         return
+    
+    # Fetch token info from DexScreener
+    data = await state.get_data()
+    chain = data["chain"]
+    token_info = await dex.get_token_info(chain, mint)
+    
+    if token_info:
+        info_text = (
+            f"📊 <b>Token Info</b>\n\n"
+            f"Name: <b>{token_info['name']}</b> ({token_info['symbol']})\n"
+            f"Chain: {token_info['chain'].capitalize()}\n"
+            f"DEX: {token_info['dex']}\n"
+            f"Price: \n"
+            f"Liquidity: \n"
+            f"24h Volume: \n\n"
+            f"Contract: <code>{mint}</code>\n\n"
+            f"Proceed with buy? Send the amount in {CHAIN_CURRENCY[chain].upper()}."
+        )
+        await message.answer(info_text)
+    else:
+        await message.answer(f"⚠️ Could not fetch token info for <code>{mint}</code>. Proceed with caution.\n\nSend the amount in {CHAIN_CURRENCY[chain].upper()}.")
+    
     await state.update_data(mint=mint)
     await state.set_state(BuyStates.amount)
-    data = await state.get_data()
-    await message.answer(buy_amount_prompt(data["chain"]))
 
 
 @router.message(BuyStates.amount)
