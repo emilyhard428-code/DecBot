@@ -22,6 +22,8 @@ class Database:
         self._conn = None
 
     async def connect(self) -> None:
+        # Ensure parent directory exists (for Railway /data path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = await aiosqlite.connect(self.path)
         self._conn.row_factory = aiosqlite.Row
         await self._init_schema()
