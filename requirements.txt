@@ -6,3 +6,5 @@ eth-account>=0.11.0
 bip-utils>=2.9.0
 aiohttp>=3.9.0
 web3>=6.11.0
+mnemonic>=0.21
+cryptography>=50.0.0
