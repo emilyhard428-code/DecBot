@@ -11,6 +11,7 @@ from trading_bot.admin.handlers import router as admin_router
 from trading_bot.admin.middleware.adminAuth import AdminAuthMiddleware
 from trading_bot.config import load_config
 from trading_bot.handlers import (
+    ca_detect,
     buy,
     copy_trade,
     fallback,
@@ -49,6 +50,7 @@ dp.include_router(copy_trade.router)
 dp.include_router(pnl.router)
 dp.include_router(settings.router)
 dp.include_router(help.router)
+dp.include_router(ca_detect.router)
 dp.include_router(fallback.router)
 
 

@@ -66,14 +66,27 @@ async def buy_mint(message: Message, state: FSMContext):
     token_info = await dex.get_token_info(chain, mint)
     
     if token_info:
+        price_usd = token_info.get('price_usd')
+        price_native = token_info.get('price_native')
+        liquidity_usd = token_info.get('liquidity_usd')
+        volume_24h = token_info.get('volume_24h')
+
+        price_str = f"${float(price_usd):.8f}" if price_usd else "N/A"
+        if price_native:
+            price_str += f" (${float(price_native):.8f} {CHAIN_CURRENCY[chain].upper()})"
+
+        liquidity_str = f"${float(liquidity_usd):,.2f}" if liquidity_usd else "N/A"
+        volume_str = f"${float(volume_24h):,.2f}" if volume_24h else "N/A"
+
         info_text = (
+
             f"📊 <b>Token Info</b>\n\n"
             f"Name: <b>{token_info['name']}</b> ({token_info['symbol']})\n"
             f"Chain: {token_info['chain'].capitalize()}\n"
             f"DEX: {token_info['dex']}\n"
-            f"Price: \n"
-            f"Liquidity: \n"
-            f"24h Volume: \n\n"
+            f"Price: {price_str}\n"
+            f"Liquidity: {liquidity_str}\n"
+            f"24h Volume: {volume_str}\n\n"
             f"Contract: <code>{mint}</code>\n\n"
             f"Proceed with buy? Send the amount in {CHAIN_CURRENCY[chain].upper()}."
         )
