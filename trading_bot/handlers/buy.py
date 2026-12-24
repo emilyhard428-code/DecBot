@@ -1,4 +1,4 @@
-"""Buy flow: Chain -> Mint -> Amount -> Execute (with wallet check)."""
+﻿"""Buy flow: Chain -> Mint -> Amount -> Execute (with wallet check)."""
 from aiogram import F, Router
 from datetime import datetime
 from aiogram.fsm.context import FSMContext
@@ -60,12 +60,12 @@ async def buy_mint(message: Message, state: FSMContext):
     if len(mint) < 8:
         await message.answer(INVALID_MINT)
         return
-    
+
     # Fetch token info from DexScreener
     data = await state.get_data()
     chain = data["chain"]
     token_info = await dex.get_token_info(chain, mint)
-    
+
     if token_info:
         price_usd = token_info.get('price_usd')
         price_native = token_info.get('price_native')
@@ -83,8 +83,7 @@ async def buy_mint(message: Message, state: FSMContext):
         mc_str = f"${float(market_cap):,.2f}" if market_cap else "N/A"
 
         info_text = (
-
-            f"<b>{token_info.get('name', 'Unknown')} | {token_info.get('symbol', 'UNK')}/{chain.upper()} ({'🟪' if chain == 'solana' else '🔵'} {chain.upper()})</b>\n\n"
+            f"<b>{token_info.get('name', 'Unknown')} | {token_info.get('symbol', 'UNK')}/{chain.upper()} ({'🚀' if chain == 'solana' else '🔷'} {chain.upper()})</b>\n\n"
             f"<code>{mint}</code>\n"
             f"DEX: {token_info.get('dex', 'Unknown').upper()}\n"
             f"Platform: 🚀 Pump.fun\n\n"
@@ -94,15 +93,14 @@ async def buy_mint(message: Message, state: FSMContext):
             f"📈 24h Volume: {volume_str}\n"
             f"🧮 Tax: B: 0 % • S: 0 % • T: 0 %\n\n"
             f"💳 Balance:\n\n"
-            f"🟪CA (https://solscan.io/token/{mint})  • 💊 Pumpfun (https://pump.fun/{mint})\n"
             f"{'_' * 40}\n"
             f"♻️ 🕟 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
             f"Proceed with buy? Send the amount in {CHAIN_CURRENCY[chain].upper()}."
         )
-        await message.answer(info_text)
+        await message.answer(info_text, disable_web_page_preview=True)
     else:
         await message.answer(f"⚠️ Could not fetch token info for <code>{mint}</code>. Proceed with caution.\n\nSend the amount in {CHAIN_CURRENCY[chain].upper()}.")
-    
+
     await state.update_data(mint=mint)
     await state.set_state(BuyStates.amount)
 
