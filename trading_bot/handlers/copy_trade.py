@@ -37,6 +37,16 @@ router = Router()
 async def copy_view_handler(callback: CallbackQuery, state: FSMContext):
     await state.clear()
     await callback.answer()
+    # Check if user has a wallet imported
+    wallet = await db.get_wallet(callback.from_user.id, "solana")
+    if not wallet:
+        await callback.message.edit_text(
+            "âš ï¸ <b>Wallet Required</b>\n\n"
+            "You must import a wallet before you can use copy trading.\n\n"
+            "Please import a Solana wallet first, then return to Copy Trade.",
+            reply_markup=copy_kb([])
+        )
+        return
     targets = await db.list_copy_targets(callback.from_user.id)
     await callback.message.edit_text(copy_view(targets, config), reply_markup=copy_kb(targets))
 

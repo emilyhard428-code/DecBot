@@ -1,6 +1,7 @@
 """Contract Address detection handler.
 
 Detects CAs in any message and shows token info from DexScreener."""
+from datetime import datetime
 import re
 from aiogram import Router, F
 from aiogram.types import Message
@@ -61,10 +62,10 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
         price_str = 'N/A'
 
     liquidity_usd = token_info.get('liquidity_usd')
-    liquidity_str = f'' if liquidity_usd else 'N/A'
+    liquidity_str = f"${float(liquidity_usd):,.2f}" if liquidity_usd else 'N/A'
 
     volume_24h = token_info.get('volume_24h')
-    volume_str = f'' if volume_24h else 'N/A'
+    volume_str = f"${float(volume_24h):,.2f}" if volume_24h else 'N/A'
 
     chain_emoji = CHAIN_EMOJI.get(chain, '🔗')
     chain_name = chain.capitalize()
@@ -88,14 +89,13 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
         pumpfun_url = f'https://pump.fun/{address}' if address.endswith('pump') else None
         lines.append(f'{chain_emoji} CA ({solscan_url})')
         if pumpfun_url:
-            lines.append(f'💊 Pumpfun ({pumpf1un_url})')
+            lines.append(f'💊 Pumpfun ({pumpfum_url})')
     elif chain == 'evm':
         etherscan_url = f'https://etherscan.io/token/{address}'
         lines.append(f'{chain_emoji} CA ({etherscan_url})')
 
     lines.append('_' * 40)
-    from datetime import datetime
-    lines.append(f'♻️ 🕟 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}')
+    lines.append(f"♻️ 🕟 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
 
     return "\n".join(lines)
 

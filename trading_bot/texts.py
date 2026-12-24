@@ -143,7 +143,8 @@ def copy_view(targets: list, cfg: Config) -> str:
             lines.append(f"• <code>{t['address']}</code> — {status}")
         lines.append("")
         lines.append("Rules: buy amount = "
-                     f"{cfg.default_buy_amount} | slippage = {cfg.default_slippage * 100:.1f}%")
+                     f"{cfg.default_buy_amount} | slippage = {cfg.default_slippage * 100:.1f}% | "
+                     "⚠️ Minimum buy amount = 2 SOL")
     return "\n".join(lines)
 
 COPY_ADD_PROMPT = (
@@ -152,7 +153,16 @@ COPY_ADD_PROMPT = (
 )
 COPY_ADD_INVALID = "That doesn't look like a valid wallet address. Please try again."
 
-COPY_RULES_PROMPT = "Copy trade rules:"
+COPY_RULES_PROMPT = (
+    "⚙️ <b>Copy Trade Rules</b>\n\n"
+    "📋 <b>Current Rules:</b>\n"
+    "• Buy amount: <b>{buy_amount} {currency}</b>\n"
+    "• Slippage: <b>{slippage}%</b>\n\n"
+    "⚠️ <b>Requirements:</b>\n"
+    "• Minimum buy amount: <b>2 SOL</b> (Solana)\n"
+    "• Must have wallet imported for the target chain\n\n"
+    "Adjust rules below:"
+)
 COPY_RULE_AMOUNT_PROMPT = "Send the default <b>buy amount</b> for copy trades (e.g. 0.1)."
 COPY_RULE_SLIPPAGE_PROMPT = "Send the <b>slippage</b> % for copy trades (e.g. 5)."
 

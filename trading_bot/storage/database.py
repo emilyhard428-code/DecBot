@@ -22,9 +22,29 @@ class Database:
         self._conn = None
 
     async def connect(self) -> None:
-        # Ensure parent directory exists (for Railway /data path)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = await aiosqlite.connect(self.path)
+        # Try the configured path first, then fall back to writable locations for Railway
+        paths_to_try = [self.path]
+        if not os.getenv("DATABASE_PATH"):
+            paths_to_try.extend([
+                Path("/data/fomo_bot.db"),
+                Path("/tmp/fomo_bot.db"),
+            ])
+        
+        last_error = None
+        for db_path in paths_to_try:
+            try:
+                db_path.parent.mkdir(parents=True, exist_ok=True)
+                self.path = db_path
+                self._conn = await aiosqlite.connect(str(db_path))
+                self._conn.row_factory = aiosqlite.Row
+                await self._init_schema()
+                return
+            except Exception as e:
+                last_error = e
+                continue
+        
+        # If all paths fail, raise the last error
+        raise last_error if last_error else Exception("Could not connect to any database path")
         self._conn.row_factory = aiosqlite.Row
         await self._init_schema()
 

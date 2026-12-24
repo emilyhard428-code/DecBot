@@ -1,5 +1,6 @@
 """Buy flow: Chain -> Mint -> Amount -> Execute (with wallet check)."""
 from aiogram import F, Router
+from datetime import datetime
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
@@ -70,24 +71,32 @@ async def buy_mint(message: Message, state: FSMContext):
         price_native = token_info.get('price_native')
         liquidity_usd = token_info.get('liquidity_usd')
         volume_24h = token_info.get('volume_24h')
+        market_cap = token_info.get('market_cap')
 
-        price_str = f"${float(price_usd):.8f}" if price_usd else "N/A"
+        price_str = f"${float(price_usd):.10f} USD" if price_usd else "N/A"
         if price_native:
-            price_str += f" (${float(price_native):.8f} {CHAIN_CURRENCY[chain].upper()})"
+            native_symbol = 'SOL' if chain == 'solana' else 'ETH'
+            price_str += f" ({float(price_native):.10f} {native_symbol})"
 
         liquidity_str = f"${float(liquidity_usd):,.2f}" if liquidity_usd else "N/A"
         volume_str = f"${float(volume_24h):,.2f}" if volume_24h else "N/A"
+        mc_str = f"${float(market_cap):,.2f}" if market_cap else "N/A"
 
         info_text = (
 
-            f"📊 <b>Token Info</b>\n\n"
-            f"Name: <b>{token_info['name']}</b> ({token_info['symbol']})\n"
-            f"Chain: {token_info['chain'].capitalize()}\n"
-            f"DEX: {token_info['dex']}\n"
-            f"Price: {price_str}\n"
-            f"Liquidity: {liquidity_str}\n"
-            f"24h Volume: {volume_str}\n\n"
-            f"Contract: <code>{mint}</code>\n\n"
+            f"<b>{token_info.get('name', 'Unknown')} | {token_info.get('symbol', 'UNK')}/{chain.upper()} ({'🟪' if chain == 'solana' else '🔵'} {chain.upper()})</b>\n\n"
+            f"<code>{mint}</code>\n"
+            f"DEX: {token_info.get('dex', 'Unknown').upper()}\n"
+            f"Platform: 🚀 Pump.fun\n\n"
+            f"📊 Market Cap: {mc_str}\n"
+            f"⚖️ Liquidity: {liquidity_str}\n"
+            f"💸 Price: {price_str}\n"
+            f"📈 24h Volume: {volume_str}\n"
+            f"🧮 Tax: B: 0 % • S: 0 % • T: 0 %\n\n"
+            f"💳 Balance:\n\n"
+            f"🟪CA (https://solscan.io/token/{mint})  • 💊 Pumpfun (https://pump.fun/{mint})\n"
+            f"{'_' * 40}\n"
+            f"♻️ 🕟 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
             f"Proceed with buy? Send the amount in {CHAIN_CURRENCY[chain].upper()}."
         )
         await message.answer(info_text)
