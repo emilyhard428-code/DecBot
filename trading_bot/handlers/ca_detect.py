@@ -1,4 +1,4 @@
-"""Contract Address detection handler.
+﻿"""Contract Address detection handler.
 
 Detects CAs in any message and shows token info from DexScreener."""
 from datetime import datetime
@@ -23,14 +23,14 @@ PUMP_FUN_PATTERN = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}pump\b")
 
 # Emoji mapping for chains
 CHAIN_EMOJI = {
-    'solana': '🟪',
+    'solana': '🚀',
     'ethereum': '🔷',
     'bsc': '🟡',
-    'polygon': '🟣',
-    'arbitrum': '🔵',
-    'optimism': '🔴',
-    'base': '🔵',
-    'avalanche': '🔺',
+    'polygon': '🔷',
+    'arbitrum': '🔷',
+    'optimism': '🔷',
+    'base': '🔷',
+    'avalanche': '🔷',
 }
 
 def detect_chain_from_address(address: str) -> str:
@@ -43,7 +43,7 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
     """Format token info for display."""
     name = token_info.get('name', 'Unknown')
     symbol = token_info.get('symbol', 'UNK')
-    dex = token_info.get('dex', 'Unknown')
+    dex_name = token_info.get('dex', 'Unknown')
 
     price_usd = token_info.get('price_usd')
     price_native = token_info.get('price_native')
@@ -67,15 +67,18 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
     volume_24h = token_info.get('volume_24h')
     volume_str = f"${float(volume_24h):,.2f}" if volume_24h else 'N/A'
 
+    market_cap = token_info.get('market_cap') or token_info.get('fdv')
+    market_cap_str = f"${float(market_cap):,.2f}" if market_cap else 'N/A'
+
     chain_emoji = CHAIN_EMOJI.get(chain, '🔗')
     chain_name = chain.capitalize()
 
     lines = [
         f'Token: {name} | {symbol}/{chain_name[:3].upper()} ({chain_emoji} {chain_name.upper()})',
         address,
-        f'DEX: {dex.upper()}',
+        f'DEX: {dex_name.upper()}',
         '',
-        f'📊 Market Cap: N/A',
+        f'📊 Market Cap: {market_cap_str}',
         f'⚖️ Liquidity: {liquidity_str}',
         f'💸 Price: {price_str}',
         f'📈 24h Volume: {volume_str}',
@@ -89,7 +92,7 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
         pumpfun_url = f'https://pump.fun/{address}' if address.endswith('pump') else None
         lines.append(f'{chain_emoji} CA ({solscan_url})')
         if pumpfun_url:
-            lines.append(f'💊 Pumpfun ({pumpfum_url})')
+            lines.append(f'💊 Pumpfun ({pumpfun_url})')
     elif chain == 'evm':
         etherscan_url = f'https://etherscan.io/token/{address}'
         lines.append(f'{chain_emoji} CA ({etherscan_url})')
@@ -149,6 +152,11 @@ async def detect_ca(message: Message, state: FSMContext):
                 chain = 'solana'
 
     if not token_info:
+        await message.answer(
+            f"⚠️ Token info not available for <code>{address}</code>\n"
+            f"Chain: {chain.capitalize()}\n\n"
+            f"Send the amount in {'SOL' if chain == 'solana' else 'ETH'} to proceed with buy.",
+        )
         return
 
     formatted = format_token_info(token_info, chain, address)
