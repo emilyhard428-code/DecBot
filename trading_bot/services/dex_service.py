@@ -144,7 +144,7 @@ class DexService:
 
     # --- Token info from DexScreener --------------------------------------
     async def get_token_info(self, chain: str, token_address: str) -> Optional[dict]:
-        """Get token info from DexScreener API."""
+        """Get token info from DexScreener API with GeckoTerminal fallback."""
         try:
             chain_map = {"solana": "solana", "evm": "ethereum"}
             dex_chain = chain_map.get(chain, chain)
@@ -170,6 +170,31 @@ class DexService:
                             }
         except Exception:
             pass
+
+        # Fallback to GeckoTerminal API
+        try:
+            gecko_chain = "solana" if chain == "solana" else "ethereum"
+            url = f"https://api.geckoterminal.com/api/v2/networks/{gecko_chain}/tokens/{token_address}"
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        attributes = data.get("data", {}).get("attributes", {})
+                        if attributes:
+                            return {
+                                "name": attributes.get("name", "Unknown"),
+                                "symbol": attributes.get("symbol", "UNK"),
+                                "price_usd": attributes.get("price_usd"),
+                                "price_native": None,
+                                "liquidity_usd": attributes.get("liquidity_usd"),
+                                "volume_24h": attributes.get("volume_24h", {}).get("h24_usd"),
+                                "chain": gecko_chain,
+                                "dex": "GeckoTerminal",
+                            }
+        except Exception:
+            pass
+
         return None
 
     # --- execution --------------------------------------------------------
