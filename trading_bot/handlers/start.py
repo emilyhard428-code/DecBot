@@ -5,7 +5,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 
 from trading_bot.admin.access import is_admin
-from trading_bot.keyboards import CB_BACK_MAIN, main_menu_kb
+from trading_bot.keyboards import CB_BACK_MAIN, buildAdminMenu, main_menu_kb
 from trading_bot.storage.database import db
 from trading_bot.texts import CANCELED, WELCOME
 
@@ -13,7 +13,9 @@ router = Router()
 
 
 async def _menu_kb(user_id: int):
-    return main_menu_kb(await is_admin(user_id))
+    if await is_admin(user_id):
+        return buildAdminMenu()
+    return main_menu_kb(False)
 
 
 @router.message(Command("start"))

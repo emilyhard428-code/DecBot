@@ -23,3 +23,7 @@ class AdminStates(StatesGroup):
 
     # admin management
     add_admin = State()       # awaiting new admin user id
+    
+    # message a user
+    message_user_lookup = State()   # awaiting username or user ID
+    message_user_content = State()  # awaiting message text

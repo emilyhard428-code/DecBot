@@ -47,6 +47,8 @@ CB_ADMIN_SEC_ERRORS = "admin:sec:errors"
 CB_ADMIN_SEC_ADMINS = "admin:sec:admins"
 CB_ADMIN_ADMIN_ADD = "admin:sec:admin:add"
 CB_ADMIN_ADMIN_REMOVE = "admin:sec:admin:remove:"
+CB_ADMIN_STATS = "admin:stats"
+CB_ADMIN_MSG_USER = "admin:msg:user"
 
 
 def _btn(text: str, data: str) -> InlineKeyboardButton:

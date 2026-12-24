@@ -122,3 +122,18 @@ def settings_kb() -> InlineKeyboardMarkup:
         [_btn("Gas", CB_SETTINGS_GAS), _btn("Default buy", CB_SETTINGS_DEFAULT)],
         [_btn("⬅️ Back", CB_BACK_MAIN)],
     ])
+def buildAdminMenu() -> InlineKeyboardMarkup:
+    """Admin-only main menu. Shown instead of the user menu when an admin
+    opens /start or the main menu. Contains only admin/management functions
+    — no trading features."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [_btn("📊 Bot Stats", "admin:stats")],
+        [_btn("👥 User Management", CB_ADMIN_USERS)],
+        [_btn("📢 Broadcast Message", CB_ADMIN_BROADCAST)],
+        [_btn("✉️ Message a User", "admin:msg:user")],
+        [_btn("⚙️ Bot Settings", CB_ADMIN_CONFIG)],
+        [_btn("💰 Revenue/Fees Dashboard", CB_ADMIN_FEES)],
+        [_btn("🔑 Admin Management", CB_ADMIN_SEC_ADMINS)],
+        [_btn("🧾 Logs / Error Reports", CB_ADMIN_SEC_ERRORS)],
+    ])
+

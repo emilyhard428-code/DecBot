@@ -5,6 +5,7 @@ from trading_bot.admin.handlers import (
     analytics,
     broadcast,
     config,
+    message_user,
     dashboard,
     fees,
     security,
@@ -16,6 +17,7 @@ router = Router(name="admin")
 # Order matters: dashboard first (handles /admin + back/refresh/close),
 # then feature screens.
 router.include_router(dashboard.router)
+router.include_router(message_user.router)
 router.include_router(users.router)
 router.include_router(fees.router)
 router.include_router(broadcast.router)
