@@ -1,4 +1,4 @@
-"""Sell flow: Chain -> Token/position -> Percentage/amount."""
+﻿"""Sell flow: Chain -> Wallet check -> Token/position -> Percentage/amount."""
 from aiogram import F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
@@ -46,6 +46,18 @@ async def sell_start(callback: CallbackQuery, state: FSMContext):
 async def sell_chain(callback: CallbackQuery, state: FSMContext):
     chain = _chain_from_data(callback.data)
     await state.update_data(chain=chain)
+
+    # Check if user has a wallet for this chain before proceeding
+    wallet = await db.get_wallet(callback.from_user.id, chain)
+    if wallet is None:
+        await state.clear()
+        await callback.answer()
+        await callback.message.edit_text(
+            WALLETS_EMPTY,
+            reply_markup=wallets_empty_kb(),
+        )
+        return
+
     await state.set_state(SellStates.token)
     await callback.answer()
     await callback.message.edit_text(sell_token_prompt(chain))
@@ -57,33 +69,33 @@ async def sell_token(message: Message, state: FSMContext):
     if len(token) < 8:
         await message.answer(INVALID_MINT)
         return
-    
+
     # Fetch user's buy trades for this token on this chain
     data = await state.get_data()
     chain = data["chain"]
     user_id = message.from_user.id
-    
+
     trades = await db.user_trade_history(user_id)
     # Filter for buy trades of this token on this chain
     relevant_trades = [
-        t for t in trades 
+        t for t in trades
         if t["chain"] == chain and t["token"] == token and t["side"] == "buy"
     ]
-    
+
     if relevant_trades:
-        trade_text = f"📋 <b>Your trades for {token} on {chain.capitalize()}:</b>\n\n"
+        trade_text = f"📜 <b>Your trades for {token} on {chain.capitalize()}:</b>\n\n"
         for t in relevant_trades:
             trade_text += f"• Bought {t['amount']} | {t['created_at']} | Status: {t['status']}\n"
         trade_text += f"\nEnter the % you want to sell (1-100):"
         await message.answer(trade_text)
     else:
         await message.answer(
-            f"ℹ️ No buy trades found for <code>{token}</code> on {chain.capitalize()}.\n"
+            f"⚠️ No buy trades found for <code>{token}</code> on {chain.capitalize()}.\n"
             f"You cannot sell a position you don't have.\n\n"
             f"Send a different token address or /cancel."
         )
         return
-    
+
     await state.update_data(token=token)
     await state.set_state(SellStates.amount)
 
