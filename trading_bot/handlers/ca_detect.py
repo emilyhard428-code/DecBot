@@ -103,8 +103,6 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
 async def detect_ca(message: Message, state: FSMContext):
     """Detect contract addresses in messages and show token info."""
     current_state = await state.get_state()
-    if current_state:
-        return
 
     text = message.text.strip()
 
