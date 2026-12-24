@@ -2,7 +2,7 @@
 from aiogram import F, Router
 from datetime import datetime
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, Message, InlineKeyboardButton, InlineKeyboardMarkup
 
 from trading_bot.admin.access import is_admin
 from trading_bot.admin.config_service import config_service
@@ -12,6 +12,7 @@ from trading_bot.keyboards import (
     CB_BUY_CHAIN_EVM,
     CB_BUY_CHAIN_SOL,
     CB_MAIN_BUY,
+    CB_BACK_MAIN,
     chain_selection_kb,
     main_menu_kb,
     wallets_empty_kb,
@@ -36,6 +37,13 @@ router = Router()
 
 def _chain_from_data(data: str) -> str:
     return "solana" if data == CB_BUY_CHAIN_SOL else "evm"
+
+
+def _buy_confirm_kb() -> InlineKeyboardMarkup:
+    """Keyboard for the buy confirmation screen."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="â¬…ï¸ Back to Main", callback_data=CB_BACK_MAIN)],
+    ])
 
 
 @router.callback_query(F.data == CB_MAIN_BUY)
@@ -94,12 +102,18 @@ async def buy_mint(message: Message, state: FSMContext):
             f"🧮 Tax: B: 0 % • S: 0 % • T: 0 %\n\n"
             f"💳 Balance:\n\n"
             f"{'_' * 40}\n"
-            f"♻️ 🕟 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
-            f"Proceed with buy? Send the amount in {CHAIN_CURRENCY[chain].upper()}."
+            f"♻️ 🕟 {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}"
         )
+        # Send token info as a separate message
         await message.answer(info_text, disable_web_page_preview=True)
     else:
-        await message.answer(f"⚠️ Could not fetch token info for <code>{mint}</code>. Proceed with caution.\n\nSend the amount in {CHAIN_CURRENCY[chain].upper()}.")
+        await message.answer(f"⚠️ Could not fetch token info for <code>{mint}</code>. Proceed with caution.")
+
+    # Send separate "Proceed with buy?" message with keyboard
+    await message.answer(
+        f"Proceed with buy? Send the amount in {CHAIN_CURRENCY[chain].upper()}.",
+        reply_markup=_buy_confirm_kb(),
+    )
 
     await state.update_data(mint=mint)
     await state.set_state(BuyStates.amount)
