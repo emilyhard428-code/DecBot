@@ -1,25 +1,46 @@
 ﻿"""Contract Address detection handler.
 
-Detects CAs in any message and shows token info from DexScreener."""
+Detects CAs in any message and shows token info from DexScreener with action keyboard."""
 from datetime import datetime
 import re
 from aiogram import Router, F
-from aiogram.types import Message
+from aiogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.fsm.context import FSMContext
 
 from trading_bot.dependencies import dex
 from trading_bot.storage.database import db
+from trading_bot.admin.config_service import config_service
+from trading_bot.admin.access import is_admin
+from trading_bot.middlewares.guard import check_amount
+from trading_bot.keyboards import (
+    CB_BACK_MAIN,
+    main_menu_kb,
+    wallets_empty_kb,
+)
+from trading_bot.states import BuyStates
+from trading_bot.texts import (
+    CHAIN_CURRENCY,
+    EXECUTING_BUY,
+    INVALID_AMOUNT,
+    WALLETS_EMPTY,
+    buy_success,
+)
+from trading_bot.utils.validation import parse_positive_number
 
 router = Router()
 
 # Regex patterns for contract addresses
-# Solana: base58, typically 32-44 characters
 SOLANA_CA_PATTERN = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}\b")
-# EVM: 0x followed by 40 hex characters
 EVM_CA_PATTERN = re.compile(r"\b0x[a-fA-F0-9]{40}\b")
-
-# Known pump.fun pattern (ends with pump)
 PUMP_FUN_PATTERN = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}pump\b")
+
+# Callback data for CA token info keyboard
+CB_CA_CANCEL = "ca:cancel"
+CB_CA_SWAP = "ca:swap"
+CB_CA_BUY_1 = "ca:buy:1"
+CB_CA_BUY_5 = "ca:buy:5"
+CB_CA_BUY_X = "ca:buy:x"
+CB_CA_REFRESH = "ca:refresh"
 
 # Emoji mapping for chains
 CHAIN_EMOJI = {
@@ -102,16 +123,32 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
 
     return "\n".join(lines)
 
+def ca_keyboard(chain: str) -> InlineKeyboardMarkup:
+    """Inline keyboard for CA token info display.
+
+    Row 1: Cancel (full width)
+    Row 2: Swap (full width)
+    Row 3: Buy 1.0 SOL | Buy 5.0 SOL | Buy X SOL (side by side)
+    Row 4: Refresh (full width)
+    """
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="❌ Cancel", callback_data=CB_CA_CANCEL)],
+        [InlineKeyboardButton(text="✅ Swap", callback_data=CB_CA_SWAP)],
+        [
+            InlineKeyboardButton(text="Buy 1.0 SOL", callback_data=CB_CA_BUY_1),
+            InlineKeyboardButton(text="Buy 5.0 SOL", callback_data=CB_CA_BUY_5),
+            InlineKeyboardButton(text="Buy X SOL", callback_data=CB_CA_BUY_X),
+        ],
+        [InlineKeyboardButton(text="🔄 Refresh", callback_data=CB_CA_REFRESH)],
+    ])
+
 @router.message(F.text)
 async def detect_ca(message: Message, state: FSMContext):
     """Detect contract addresses in messages and show token info."""
-    current_state = await state.get_state()
-
     text = message.text.strip()
 
     solana_match = SOLANA_CA_PATTERN.search(text)
     evm_match = EVM_CA_PATTERN.search(text)
-
     pump_match = PUMP_FUN_PATTERN.search(text)
 
     address = None
@@ -139,6 +176,9 @@ async def detect_ca(message: Message, state: FSMContext):
     if not address:
         return
 
+    # Store chain and mint in state for callback handlers
+    await state.update_data(ca_chain=chain, ca_mint=address)
+
     token_info = await dex.get_token_info(chain, address)
 
     if not token_info:
@@ -160,4 +200,101 @@ async def detect_ca(message: Message, state: FSMContext):
         return
 
     formatted = format_token_info(token_info, chain, address)
-    await message.answer(formatted, disable_web_page_preview=True)
+    await message.answer(
+        formatted,
+        reply_markup=ca_keyboard(chain),
+        disable_web_page_preview=True,
+    )
+
+# --- Callback handlers ---
+
+@router.callback_query(F.data == CB_CA_CANCEL)
+async def ca_cancel(callback: CallbackQuery, state: FSMContext):
+    """Delete the token info message."""
+    await callback.message.delete()
+    await callback.answer()
+
+@router.callback_query(F.data == CB_CA_SWAP)
+async def ca_swap(callback: CallbackQuery):
+    """Swap is decorative/static — just confirm selection."""
+    await callback.answer("Swap selected")
+
+@router.callback_query(F.data.in_([CB_CA_BUY_1, CB_CA_BUY_5]))
+async def ca_buy_fixed(callback: CallbackQuery, state: FSMContext):
+    """Execute immediate market buy for 1.0 SOL or 5.0 SOL."""
+    amount = float(callback.data.split(":")[-1])
+    data = await state.get_data()
+    chain = data.get("ca_chain", "solana")
+    mint = data.get("ca_mint", "")
+
+    wallet = await db.get_wallet(callback.from_user.id, chain)
+    if wallet is None:
+        await callback.answer()
+        await callback.message.edit_text(
+            WALLETS_EMPTY,
+            reply_markup=wallets_empty_kb(),
+        )
+        return
+
+    await callback.answer()
+    await callback.message.edit_text(EXECUTING_BUY)
+
+    result = await dex.execute_buy(chain, mint, amount, wallet)
+
+    fee_pct = await config_service.swap_fee_percent()
+    fee = amount * (fee_pct / 100.0)
+    await db.record_trade(
+        callback.from_user.id, chain, "buy", mint,
+        amount=amount, volume=amount, fee=fee,
+        status="success" if result.get("ok") else "failed",
+    )
+
+    await state.clear()
+    await callback.message.answer(
+        buy_success(chain, mint, amount, wallet),
+        reply_markup=main_menu_kb(await is_admin(callback.from_user.id)),
+    )
+
+@router.callback_query(F.data == CB_CA_BUY_X)
+async def ca_buy_custom(callback: CallbackQuery, state: FSMContext):
+    """Ask user for custom buy amount."""
+    data = await state.get_data()
+    chain = data.get("ca_chain", "solana")
+    mint = data.get("ca_mint", "")
+
+    await state.update_data(chain=chain, mint=mint)
+    await state.set_state(BuyStates.amount)
+    await callback.answer()
+    await callback.message.answer(
+        f"Reply with the amount you wish to buy (0 - balance {CHAIN_CURRENCY[chain]}). Example: 0.1"
+    )
+
+@router.callback_query(F.data == CB_CA_REFRESH)
+async def ca_refresh(callback: CallbackQuery, state: FSMContext):
+    """Re-fetch token info and edit the existing message in place."""
+    data = await state.get_data()
+    chain = data.get("ca_chain", "solana")
+    address = data.get("ca_mint", "")
+
+    token_info = await dex.get_token_info(chain, address)
+
+    if not token_info:
+        if chain == 'solana':
+            token_info = await dex.get_token_info('evm', address)
+            if token_info:
+                chain = 'evm'
+        else:
+            token_info = await dex.get_token_info('solana', address)
+            if token_info:
+                chain = 'solana'
+
+    if token_info:
+        formatted = format_token_info(token_info, chain, address)
+        await callback.message.edit_text(
+            formatted,
+            reply_markup=ca_keyboard(chain),
+            disable_web_page_preview=True,
+        )
+        await callback.answer("Refreshed")
+    else:
+        await callback.answer("Could not refresh token info")
