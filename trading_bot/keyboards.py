@@ -1,7 +1,15 @@
 """Inline keyboard builders and callback-data constants."""
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from trading_bot.admin.menus import CB_ADMIN_OPEN
+from trading_bot.admin.menus import (
+    CB_ADMIN_OPEN,
+    CB_ADMIN_USERS,
+    CB_ADMIN_BROADCAST,
+    CB_ADMIN_CONFIG,
+    CB_ADMIN_FEES,
+    CB_ADMIN_SEC_ADMINS,
+    CB_ADMIN_SEC_ERRORS,
+)
 
 # --- Callback data ---------------------------------------------------------
 CB_MAIN_BUY = "main:buy"
