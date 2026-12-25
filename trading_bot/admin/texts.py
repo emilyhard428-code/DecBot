@@ -34,8 +34,8 @@ BROADCAST_REPORT = (
 BROADCAST_TEST_SENT = "🧪 Test broadcast sent to you."
 BROADCAST_EMPTY = "📭 No broadcasts yet."
 
-ADMIN_ADDED = "✅ Admin `{user_id}` added as `{role}`."
-ADMIN_REMOVED = "✅ Admin `{user_id}` removed."
+ADMIN_ADDED = "✅ Admin <code>{user_id}</code> added as <code>{role}</code>."
+ADMIN_REMOVED = "✅ Admin <code>{user_id}</code> removed."
 ADMIN_ADD_PROMPT = (
     "➕ **Add Admin**\n\nSend the Telegram user ID to grant admin access "
     "(role: `moderator`). Send /cancel to abort."
@@ -101,7 +101,7 @@ def user_detail(user: dict, info: dict) -> str:
 
     return (
         "👤 **User Profile**\n\n"
-        f"**ID:** {user['user_id']} ({uname})\n"
+        f"**ID:** <code>{user['user_id']}</code> ({uname})\n"
         f"**Joined:** {joined}\n"
         f"**Location:** {language}\n"
         f"**Account Since:** {first_seen}\n"
@@ -115,8 +115,8 @@ def user_detail(user: dict, info: dict) -> str:
 
 def user_history(user_id: int, trades: list) -> str:
     if not trades:
-        return f"📜 **Trade History** — user `{user_id}`\n\nNo trades recorded."
-    lines = [f"📜 **Trade History** — user `{user_id}`\n"]
+        return f"📜 **Trade History** — user <code>{user_id}</code>\n\nNo trades recorded."
+    lines = [f"📜 **Trade History** — user <code>{user_id}</code>\n"]
     for t in trades:
         token = (t.get("token") or "—")
         if len(token) > 12:
@@ -211,7 +211,7 @@ def security(failed: int, rate_limits: int, audit: list) -> str:
     else:
         for a in audit[:5]:
             detail = a.get("detail") or ""
-            lines.append(f"• `{a['admin_id']}` {a['action']} {detail} (`{a['created_at']}`)")
+            lines.append(f"• <code>{a['admin_id']}</code> {a['action']} {detail} (`{a['created_at']}`)")
     return "\n".join(lines)
 
 
@@ -222,7 +222,7 @@ def audit_log(logs: list) -> str:
     for a in logs:
         target = f" → {a['target']}" if a.get("target") else ""
         lines.append(
-            f"• `{a['created_at']}` `{a['admin_id']}` {a['action']}{target}"
+            f"• <code>{a['created_at']}</code> <code>{a['admin_id']}</code> {a['action']}{target}"
             + (f" — {a['detail']}" if a.get("detail") else "")
         )
     return "\n".join(lines)
@@ -233,7 +233,7 @@ def error_logs(events: list) -> str:
         return "⚠️ **Error Logs**\n\nNo security events recorded."
     lines = ["⚠️ **Error Logs**\n"]
     for e in events:
-        uid = f" `{e['user_id']}`" if e.get("user_id") else ""
+        uid = f" <code>{e['user_id']}</code>" if e.get("user_id") else ""
         lines.append(f"• `{e['created_at']}` {e['kind']}{uid} — {e.get('detail') or ''}")
     return "\n".join(lines)
 
@@ -241,13 +241,13 @@ def error_logs(events: list) -> str:
 def manage_admins(admins: list, env_ids) -> str:
     lines = ["🛡️ **Manage Admins**\n"]
     if env_ids:
-        lines.append("**Env super admins:** " + ", ".join(f"`{i}`" for i in sorted(env_ids)))
+        lines.append("**Env super admins:** " + ", ".join(f"<code>{i}</code>" for i in sorted(env_ids)))
     if not admins:
         lines.append("**Database admins:** —")
     else:
         lines.append("**Database admins:**")
         for a in admins:
-            lines.append(f"• `{a['user_id']}` — {a['role']}")
+            lines.append(f"• <code>{a['user_id']}</code> — {a['role']}")
     return "\n".join(lines)
 
 
@@ -259,14 +259,14 @@ def lookup_prompt() -> str:
 
 
 def lookup_not_found(term: str) -> str:
-    return f"🔍 No user found for `{term}`."
+    return f"🔍 No user found for <code>{term}</code>."
 
 
 def lookup_found(matches: list) -> str:
     lines = [f"🔍 **{len(matches)} user(s) found**\n"]
     for u in matches:
         uname = f" (@{u['username']})" if u.get("username") else ""
-        lines.append(f"• `{u['user_id']}`{uname}")
+        lines.append(f"• <code>{u['user_id']}</code>{uname}")
     lines.append("\nTap a user below to view details.")
     return "\n".join(lines)
 
@@ -277,7 +277,7 @@ def recent_users(users: list) -> str:
     lines = ["📋 **Recent Users**\n"]
     for u in users:
         uname = f" (@{u['username']})" if u.get("username") else ""
-        lines.append(f"• `{u['user_id']}`{uname} — `{u.get('created_at', '—')}`")
+        lines.append(f"• <code>{u['user_id']}</code>{uname} — `{u.get('created_at', '—')}`")
     return "\n".join(lines)
 
 
@@ -287,7 +287,7 @@ def banned_list(users: list) -> str:
     lines = ["🚫 **Banned List**\n"]
     for u in users:
         uname = f" (@{u['username']})" if u.get("username") else ""
-        lines.append(f"• `{u['user_id']}`{uname}")
+        lines.append(f"• <code>{u['user_id']}</code>{uname}")
     return "\n".join(lines)
 
 

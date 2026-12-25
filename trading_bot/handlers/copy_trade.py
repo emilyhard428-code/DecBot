@@ -113,6 +113,11 @@ async def copy_rule_amount_value(message: Message, state: FSMContext):
     if amount is None:
         await message.answer(INVALID_AMOUNT)
         return
+    if amount < 2.0:
+        await message.answer(
+            "⚠️ Minimum copy buy amount is 2 SOL."
+        )
+        return
     await db.update_settings(message.from_user.id, default_buy_amount=amount)
     await state.clear()
     await message.answer("✅ Copy buy amount updated.", reply_markup=copy_rules_kb())
