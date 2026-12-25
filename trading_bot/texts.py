@@ -18,10 +18,7 @@ def welcome_text(username: str = None) -> str:
         f"👋 Hey {name}, I'm Fomo, your trading bot!\n\n"
         "Good to have you here. Here's what we can do together:\n\n"
         "⚡ Trade your way across Solana and EVM chains.\n"
-        "🪞 Copy trading: pick a wallet to follow, and I'll mirror its moves.\n\n"
-        "🔐 Before you hand me any keys\n"
-        "Your private key is encrypted at rest, but importing any key always carries risk. "
-        "Only import wallets you're comfortable dedicating to me. Your life savings deserve their own home. 🏠\n\n"
+        "\n"
         f"The chart won't wait, {name}. What's your first move? 👇"
     )
 
