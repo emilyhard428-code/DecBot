@@ -15,6 +15,7 @@ from trading_bot.admin.menus import (
 from trading_bot.admin.services import analytics as analytics_service
 from trading_bot.admin.texts import CLOSED, dashboard
 from trading_bot.texts import WELCOME
+from trading_bot.keyboards import buildAdminMenu
 
 router = Router()
 
@@ -62,4 +63,7 @@ async def admin_close(callback: CallbackQuery, state: FSMContext):
 async def admin_back(callback: CallbackQuery, state: FSMContext):
     await state.clear()
     await callback.answer()
-    await _render(callback)
+    await callback.message.edit_text(
+        WELCOME,
+        reply_markup=buildAdminMenu(),
+    )
