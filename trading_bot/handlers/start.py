@@ -7,7 +7,7 @@ from aiogram.types import CallbackQuery, Message
 from trading_bot.admin.access import is_admin
 from trading_bot.keyboards import CB_BACK_MAIN, buildAdminMenu, main_menu_kb
 from trading_bot.storage.database import db
-from trading_bot.texts import CANCELED, WELCOME
+from trading_bot.texts import CANCELED, welcome_text
 
 router = Router()
 
@@ -21,7 +21,7 @@ async def _welcome_text(user_id: int, username: str = None) -> str:
     if await is_admin(user_id):
         name = username or "Admin"
         return f"👋 Welcome {name}"
-    return WELCOME
+    return welcome_text(username)
 
 
 @router.message(Command("start"))

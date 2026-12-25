@@ -12,14 +12,18 @@ CHAIN_CURRENCY = {"solana": "SOL", "evm": "ETH"}
 # ---------------------------------------------------------------------------
 # Screen A — /start & Main Menu
 # ---------------------------------------------------------------------------
-WELCOME = (
-    "<b>👋 Welcome to the Trading Bot</b>\n\n"
-    "Trade on Solana and EVM chains, and mirror other wallets with copy trading.\n\n"
-    "<b>⚠️ Security note:</b> your private key is encrypted at rest, but importing "
-    "a key always carries risk. Only import keys for wallets you're comfortable "
-    "dedicating to this bot.\n\n"
-    "Choose an option below to get started:"
-)
+def welcome_text(username: str = None) -> str:
+    name = f"@{username}" if username else "there"
+    return (
+        f"👋 Hey {name}, I'm Fomo, your trading bot!\n\n"
+        "Good to have you here. Here's what we can do together:\n\n"
+        "⚡ Trade your way across Solana and EVM chains.\n"
+        "🪞 Copy trading: pick a wallet to follow, and I'll mirror its moves.\n\n"
+        "🔐 Before you hand me any keys\n"
+        "Your private key is encrypted at rest, but importing any key always carries risk. "
+        "Only import wallets you're comfortable dedicating to me. Your life savings deserve their own home. 🏠\n\n"
+        f"The chart won't wait, {name}. What's your first move? 👇"
+    )
 
 NEXT_PROMPT = "What would you like to do next?"
 
