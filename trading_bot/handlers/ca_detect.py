@@ -1,6 +1,7 @@
-﻿"""Contract Address detection handler.
+"""Contract Address detection handler.
 
-Detects CAs in any message and shows token info from DexScreener with action keyboard."""
+Detects CAs in any message and shows token info from DexScreener with action keyboard.
+"""
 from datetime import datetime
 import re
 from aiogram import Router, F
@@ -14,6 +15,8 @@ from trading_bot.admin.access import is_admin
 from trading_bot.middlewares.guard import check_amount
 from trading_bot.keyboards import (
     CB_BACK_MAIN,
+    CB_WALLET_IMPORT_SOL,
+    CB_WALLET_IMPORT_EVM,
     main_menu_kb,
     wallets_empty_kb,
 )
@@ -41,6 +44,7 @@ CB_CA_BUY_1 = "ca:buy:1"
 CB_CA_BUY_5 = "ca:buy:5"
 CB_CA_BUY_X = "ca:buy:x"
 CB_CA_REFRESH = "ca:refresh"
+CB_CA_BACK = "ca:back"
 
 # Emoji mapping for chains
 CHAIN_EMOJI = {
@@ -54,11 +58,17 @@ CHAIN_EMOJI = {
     'avalanche': '🔷',
 }
 
+
+def _btn(text: str, data: str) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, callback_data=data)
+
+
 def detect_chain_from_address(address: str) -> str:
     """Detect chain from address format."""
     if address.startswith('0x') and len(address) == 42:
         return 'evm'
     return 'solana'
+
 
 def format_token_info(token_info: dict, chain: str, address: str) -> str:
     """Format token info for display."""
@@ -123,6 +133,7 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
 
     return "\n".join(lines)
 
+
 def ca_keyboard(chain: str) -> InlineKeyboardMarkup:
     """Inline keyboard for CA token info display.
 
@@ -142,6 +153,16 @@ def ca_keyboard(chain: str) -> InlineKeyboardMarkup:
         ],
         [InlineKeyboardButton(text="🔄 Refresh", callback_data=CB_CA_REFRESH)],
     ])
+
+
+def ca_wallets_empty_kb() -> InlineKeyboardMarkup:
+    """Wallet-empty keyboard for CA context — Back returns to token info."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [_btn("+ Import Solana Key", CB_WALLET_IMPORT_SOL)],
+        [_btn("+ Import EVM Key", CB_WALLET_IMPORT_EVM)],
+        [_btn("⬅️ Back", CB_CA_BACK)],
+    ])
+
 
 @router.message(F.text)
 async def detect_ca(message: Message, state: FSMContext):
@@ -201,13 +222,17 @@ async def detect_ca(message: Message, state: FSMContext):
         return
 
     formatted = format_token_info(token_info, chain, address)
+    # Store formatted token info + chain for back-navigation
+    await state.update_data(ca_formatted=formatted, ca_chain=chain)
     await message.answer(
         formatted,
         reply_markup=ca_keyboard(chain),
         disable_web_page_preview=True,
     )
 
+
 # --- Callback handlers ---
+
 
 @router.callback_query(F.data == CB_CA_CANCEL)
 async def ca_cancel(callback: CallbackQuery, state: FSMContext):
@@ -215,10 +240,12 @@ async def ca_cancel(callback: CallbackQuery, state: FSMContext):
     await callback.message.delete()
     await callback.answer()
 
+
 @router.callback_query(F.data == CB_CA_SWAP)
 async def ca_swap(callback: CallbackQuery):
     """Swap is decorative/static — just confirm selection."""
     await callback.answer("Swap selected")
+
 
 @router.callback_query(F.data.in_([CB_CA_BUY_1, CB_CA_BUY_5]))
 async def ca_buy_fixed(callback: CallbackQuery, state: FSMContext):
@@ -233,7 +260,7 @@ async def ca_buy_fixed(callback: CallbackQuery, state: FSMContext):
         await callback.answer()
         await callback.message.edit_text(
             WALLETS_EMPTY,
-            reply_markup=wallets_empty_kb(),
+            reply_markup=ca_wallets_empty_kb(),
         )
         return
 
@@ -256,6 +283,7 @@ async def ca_buy_fixed(callback: CallbackQuery, state: FSMContext):
         reply_markup=main_menu_kb(await is_admin(callback.from_user.id)),
     )
 
+
 @router.callback_query(F.data == CB_CA_BUY_X)
 async def ca_buy_custom(callback: CallbackQuery, state: FSMContext):
     """Ask user for custom buy amount."""
@@ -269,7 +297,7 @@ async def ca_buy_custom(callback: CallbackQuery, state: FSMContext):
         await callback.answer()
         await callback.message.edit_text(
             WALLETS_EMPTY,
-            reply_markup=wallets_empty_kb(),
+            reply_markup=ca_wallets_empty_kb(),
         )
         return
 
@@ -279,6 +307,7 @@ async def ca_buy_custom(callback: CallbackQuery, state: FSMContext):
     await callback.message.answer(
         f"Reply with the amount you wish to buy (0 - balance {CHAIN_CURRENCY[chain]}). Example: 0.1"
     )
+
 
 @router.callback_query(F.data == CB_CA_REFRESH)
 async def ca_refresh(callback: CallbackQuery, state: FSMContext):
@@ -301,6 +330,7 @@ async def ca_refresh(callback: CallbackQuery, state: FSMContext):
 
     if token_info:
         formatted = format_token_info(token_info, chain, address)
+        await state.update_data(ca_formatted=formatted, ca_chain=chain)
         await callback.message.edit_text(
             formatted,
             reply_markup=ca_keyboard(chain),
@@ -309,3 +339,48 @@ async def ca_refresh(callback: CallbackQuery, state: FSMContext):
         await callback.answer("Refreshed")
     else:
         await callback.answer("Could not refresh token info")
+
+
+@router.callback_query(F.data == CB_CA_BACK)
+async def ca_back(callback: CallbackQuery, state: FSMContext):
+    """Return to the token info screen from wallet import or buy flow."""
+    data = await state.get_data()
+    chain = data.get("ca_chain", "solana")
+    address = data.get("ca_mint", "")
+    formatted = data.get("ca_formatted")
+
+    if not address:
+        await callback.answer()
+        await callback.message.edit_text(
+            "⚠️ Token info session expired. Please paste the contract address again.",
+            reply_markup=main_menu_kb(await is_admin(callback.from_user.id)),
+        )
+        return
+
+    # Re-fetch fresh token info if we don't have a cached version
+    if not formatted:
+        token_info = await dex.get_token_info(chain, address)
+        if not token_info:
+            if chain == 'solana':
+                token_info = await dex.get_token_info('evm', address)
+                if token_info:
+                    chain = 'evm'
+            else:
+                token_info = await dex.get_token_info('solana', address)
+                if token_info:
+                    chain = 'solana'
+        if token_info:
+            formatted = format_token_info(token_info, chain, address)
+            await state.update_data(ca_formatted=formatted, ca_chain=chain)
+
+    if formatted:
+        await callback.message.edit_text(
+            formatted,
+            reply_markup=ca_keyboard(chain),
+            disable_web_page_preview=True,
+        )
+    else:
+        await callback.message.edit_text(
+            f"⚠️ Token info not available for <code>{address}</code>",
+        )
+    await callback.answer()
