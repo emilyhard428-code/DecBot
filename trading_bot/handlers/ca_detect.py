@@ -160,7 +160,8 @@ def ca_wallets_empty_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [_btn("+ Import Solana Key", CB_WALLET_IMPORT_SOL)],
         [_btn("+ Import EVM Key", CB_WALLET_IMPORT_EVM)],
-        [_btn("⬅️ Back", CB_CA_BACK)],
+        [_btn("⬅️ Back to Token Info", CB_CA_BACK)],
+        [_btn("🏠 Go to Main Menu", CB_BACK_MAIN)],
     ])
 
 
