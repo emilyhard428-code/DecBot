@@ -127,8 +127,14 @@ async def buy_amount(message: Message, state: FSMContext):
         return
 
     data = await state.get_data()
-    chain = data["chain"]
-    mint = data["mint"]
+    chain = data.get("chain")
+    mint = data.get("mint")
+    if not chain or not mint:
+        await message.answer(
+            "⚠️ Session expired. Please start over from the Buy menu."
+        )
+        await state.clear()
+        return
     await state.update_data(amount=amount)
 
     # Enforce admin-configured min/max trade limits.

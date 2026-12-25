@@ -131,13 +131,14 @@ def ca_keyboard(chain: str) -> InlineKeyboardMarkup:
     Row 3: Buy 1.0 SOL | Buy 5.0 SOL | Buy X SOL (side by side)
     Row 4: Refresh (full width)
     """
+    currency = "SOL" if chain == "solana" else "ETH"
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text="❌ Cancel", callback_data=CB_CA_CANCEL)],
         [InlineKeyboardButton(text="✅ Swap", callback_data=CB_CA_SWAP)],
         [
-            InlineKeyboardButton(text="Buy 1.0 SOL", callback_data=CB_CA_BUY_1),
-            InlineKeyboardButton(text="Buy 5.0 SOL", callback_data=CB_CA_BUY_5),
-            InlineKeyboardButton(text="Buy X SOL", callback_data=CB_CA_BUY_X),
+            InlineKeyboardButton(text=f"Buy 1.0 {currency}", callback_data=CB_CA_BUY_1),
+            InlineKeyboardButton(text=f"Buy 5.0 {currency}", callback_data=CB_CA_BUY_5),
+            InlineKeyboardButton(text=f"Buy X {currency}", callback_data=CB_CA_BUY_X),
         ],
         [InlineKeyboardButton(text="🔄 Refresh", callback_data=CB_CA_REFRESH)],
     ])
@@ -261,6 +262,16 @@ async def ca_buy_custom(callback: CallbackQuery, state: FSMContext):
     data = await state.get_data()
     chain = data.get("ca_chain", "solana")
     mint = data.get("ca_mint", "")
+
+    # Check wallet before asking for amount — if no wallet, show import prompt now
+    wallet = await db.get_wallet(callback.from_user.id, chain)
+    if wallet is None:
+        await callback.answer()
+        await callback.message.edit_text(
+            WALLETS_EMPTY,
+            reply_markup=wallets_empty_kb(),
+        )
+        return
 
     await state.update_data(chain=chain, mint=mint)
     await state.set_state(BuyStates.amount)
