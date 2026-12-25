@@ -4,6 +4,8 @@ Detects CAs in any message and shows token info from DexScreener with action key
 """
 from datetime import datetime
 import re
+import time
+from collections import defaultdict
 from aiogram import Router, F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.fsm.context import FSMContext
@@ -19,6 +21,7 @@ from trading_bot.keyboards import (
     CB_WALLET_IMPORT_EVM,
     main_menu_kb,
     wallets_empty_kb,
+    ca_group_kb,
 )
 from trading_bot.states import BuyStates
 from trading_bot.texts import (
@@ -59,6 +62,86 @@ CHAIN_EMOJI = {
 }
 
 
+# Cooldown: (chat_id, address) -> last_timestamp
+CA_COOLDOWN_SECONDS = 30
+_ca_cooldowns: dict = {}
+
+# Bot username cache for deep links
+_bot_username: str | None = None
+
+
+async def _get_bot_username(bot) -> str:
+    global _bot_username
+    if _bot_username is None:
+        me = await bot.get_me()
+        _bot_username = me.username or "bot"
+    return _bot_username
+
+
+def _check_cooldown(chat_id: int, address: str) -> bool:
+    """Return True if the CA is on cooldown (should be ignored). Updates timestamp if not."""
+    now = time.monotonic()
+    key = (chat_id, address)
+    last = _ca_cooldowns.get(key, 0)
+    if now - last < CA_COOLDOWN_SECONDS:
+        return True
+    _ca_cooldowns[key] = now
+    # Clean up old entries (older than 10x cooldown)
+    cutoff = now - CA_COOLDOWN_SECONDS * 10
+    for k in list(_ca_cooldowns):
+        if _ca_cooldowns[k] < cutoff:
+            del _ca_cooldowns[k]
+    return False
+
+
+def _extract_addresses(text: str):
+    """Extract the first valid CA from text, returning (address, chain) or (None, None)."""
+    if not text:
+        return None, None
+
+    solana_match = SOLANA_CA_PATTERN.search(text)
+    evm_match = EVM_CA_PATTERN.search(text)
+    pump_match = PUMP_FUN_PATTERN.search(text)
+
+    address = None
+    chain = None
+
+    if pump_match:
+        address = pump_match.group(0)
+        chain = "solana"
+    elif solana_match and not evm_match:
+        address = solana_match.group(0)
+        chain = "solana"
+    elif evm_match:
+        address = evm_match.group(0)
+        chain = "evm"
+    elif solana_match and evm_match:
+        sol_idx = text.find(solana_match.group(0))
+        evm_idx = text.find(evm_match.group(0))
+        if sol_idx < evm_idx:
+            address = solana_match.group(0)
+            chain = "solana"
+        else:
+            address = evm_match.group(0)
+            chain = "evm"
+
+    return address, chain
+
+
+async def _fetch_token_info(chain: str, address: str):
+    """Fetch token info, trying the other chain as fallback. Returns (token_info, chain)."""
+    token_info = await dex.get_token_info(chain, address)
+    if not token_info:
+        if chain == "solana":
+            token_info = await dex.get_token_info("evm", address)
+            if token_info:
+                chain = "evm"
+        else:
+            token_info = await dex.get_token_info("solana", address)
+            if token_info:
+                chain = "solana"
+    return token_info, chain
+
 def _btn(text: str, data: str) -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, callback_data=data)
 
@@ -70,7 +153,7 @@ def detect_chain_from_address(address: str) -> str:
     return 'solana'
 
 
-def format_token_info(token_info: dict, chain: str, address: str) -> str:
+def format_token_info(token_info: dict, chain: str, address: str, show_balance: bool = True) -> str:
     """Format token info for display."""
     name = token_info.get('name', 'Unknown')
     symbol = token_info.get('symbol', 'UNK')
@@ -113,10 +196,11 @@ def format_token_info(token_info: dict, chain: str, address: str) -> str:
         f'⚖️ Liquidity: {liquidity_str}',
         f'💸 Price: {price_str}',
         f'📈 24h Volume: {volume_str}',
-        '',
-        f'💳 Balance: N/A',
-        '',
     ]
+
+    if show_balance:
+        lines.append('')
+        lines.append(f'💳 Balance: N/A')
 
     if chain == 'solana':
         solscan_url = f'https://solscan.io/token/{address}'
@@ -165,71 +249,63 @@ def ca_wallets_empty_kb() -> InlineKeyboardMarkup:
     ])
 
 
-@router.message(F.text)
+@router.message(F.text | F.caption)
 async def detect_ca(message: Message, state: FSMContext):
-    """Detect contract addresses in messages and show token info."""
-    text = message.text.strip()
+    """Detect contract addresses in messages and captions, show token info.
 
-    solana_match = SOLANA_CA_PATTERN.search(text)
-    evm_match = EVM_CA_PATTERN.search(text)
-    pump_match = PUMP_FUN_PATTERN.search(text)
+    In private chats: full token info with buy/swap buttons.
+    In groups/supergroups: token info without wallet/trading, plus "Trade in private" deep link.
+    """
+    # Get text from message or caption (check both)
+    text_parts = []
+    if message.text:
+        text_parts.append(message.text)
+    if message.caption:
+        text_parts.append(message.caption)
+    text = " ".join(text_parts).strip()
 
-    address = None
-    chain = None
-
-    if pump_match:
-        address = pump_match.group(0)
-        chain = 'solana'
-    elif solana_match and not evm_match:
-        address = solana_match.group(0)
-        chain = 'solana'
-    elif evm_match:
-        address = evm_match.group(0)
-        chain = 'evm'
-    elif solana_match and evm_match:
-        sol_idx = text.find(solana_match.group(0))
-        evm_idx = text.find(evm_match.group(0))
-        if sol_idx < evm_idx:
-            address = solana_match.group(0)
-            chain = 'solana'
-        else:
-            address = evm_match.group(0)
-            chain = 'evm'
-
+    address, chain = _extract_addresses(text)
     if not address:
+        return
+
+    # Cooldown check per chat + address
+    chat_id = message.chat.id
+    if _check_cooldown(chat_id, address):
         return
 
     # Store chain and mint in state for callback handlers
     await state.update_data(ca_chain=chain, ca_mint=address)
 
-    token_info = await dex.get_token_info(chain, address)
+    token_info, chain = await _fetch_token_info(chain, address)
 
     if not token_info:
-        if chain == 'solana':
-            token_info = await dex.get_token_info('evm', address)
-            if token_info:
-                chain = 'evm'
-        else:
-            token_info = await dex.get_token_info('solana', address)
-            if token_info:
-                chain = 'solana'
-
-    if not token_info:
-        await message.answer(
+        await message.reply(
             f"⚠️ Token info not available for <code>{address}</code>\n"
-            f"Chain: {chain.capitalize()}\n\n"
-            f"Send the amount in {'SOL' if chain == 'solana' else 'ETH'} to proceed with buy.",
+            f"Chain: {chain.capitalize()}",
         )
         return
 
-    formatted = format_token_info(token_info, chain, address)
-    # Store formatted token info + chain for back-navigation
+    is_group = message.chat.type in ("group", "supergroup")
+    show_balance = not is_group
+
+    formatted = format_token_info(token_info, chain, address, show_balance=show_balance)
     await state.update_data(ca_formatted=formatted, ca_chain=chain)
-    await message.answer(
-        formatted,
-        reply_markup=ca_keyboard(chain),
-        disable_web_page_preview=True,
-    )
+
+    if is_group:
+        # Group: no wallet/trading info, reply to the message, "Trade in private" button
+        bot_username = await _get_bot_username(message.bot)
+        await message.reply(
+            formatted,
+            reply_markup=ca_group_kb(bot_username, chain, address),
+            disable_web_page_preview=True,
+        )
+    else:
+        # Private: full behavior with buy buttons
+        await message.answer(
+            formatted,
+            reply_markup=ca_keyboard(chain),
+            disable_web_page_preview=True,
+        )
 
 
 # --- Callback handlers ---

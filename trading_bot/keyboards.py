@@ -124,6 +124,14 @@ def back_only_kb() -> InlineKeyboardMarkup:
     ])
 
 
+def ca_group_kb(bot_username: str, chain: str, address: str) -> InlineKeyboardMarkup:
+    """Keyboard for group CA detection — deep link to trade in private."""
+    deep_link = f"https://t.me/{bot_username}?start=buy_{chain}_{address}"
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="Trade in private", url=deep_link)],
+    ])
+
+
 def settings_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[
         [_btn("Slippage", CB_SETTINGS_SLIPPAGE), _btn("Priority fee", CB_SETTINGS_FEE)],
