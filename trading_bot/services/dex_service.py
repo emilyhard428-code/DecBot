@@ -207,6 +207,8 @@ class DexService:
                                 "price_native": pair.get("priceNative"),
                                 "liquidity_usd": pair.get("liquidity", {}).get("usd"),
                                 "volume_24h": pair.get("volume", {}).get("h24"),
+                               "market_cap": pair.get("marketCap"),
+                               "fdv": pair.get("fdv"),
                                 "chain": pair.get("chainId"),
                                 "dex": pair.get("dexId"),
                             }
@@ -231,6 +233,7 @@ class DexService:
                                 "price_native": None,
                                 "liquidity_usd": attributes.get("liquidity_usd"),
                                 "volume_24h": attributes.get("volume_24h", {}).get("h24_usd"),
+                               "fdv": attributes.get("fdv"),
                                 "chain": gecko_chain,
                                 "dex": "GeckoTerminal",
                             }
